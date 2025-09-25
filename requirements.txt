@@ -1,0 +1,10 @@
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+gunicorn==21.2.0
+python-multipart==0.0.6
+whisper==1.1.10
+pyannote.audio==3.1.1
+librosa==0.10.1
+soundfile==0.12.1
+numpy>=1.26.0
+supervisor==4.2.5
