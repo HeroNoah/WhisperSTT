@@ -2,8 +2,15 @@
 WhisperSTT - 음성인식 및 화자분석 메인 실행 파일
 """
 
-from transcription import transcribe_audio, transcribe_with_speakers
-from speaker_analysis import get_speaker_info
+import os
+from dotenv import dotenv_values
+from src.transcription import transcribe_audio, transcribe_with_speakers
+from src.speaker_analysis import get_speaker_info
+
+# .env 파일에서 직접 가져오기
+config = dotenv_values(".env")
+HF_TOKEN = config["HF_TOKEN"]
+print("HF_TOKEN: ", HF_TOKEN)
 
 def main():
     """메인 실행 함수"""
@@ -19,10 +26,14 @@ def main():
     # 화자분석 + 음성인식
     print("\n=== 화자분석 + 음성인식 ===")
     
-    # 토큰 입력 (선택사항)
-    auth_token = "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"  # 여기에 토큰을 입력하거나 None으로 두세요
+    # 환경변수에서 토큰 가져오기
+    if not HF_TOKEN:
+        print("⚠️  HF_TOKEN 환경변수가 설정되지 않았습니다.")
+        print("   화자분석 기능을 사용하려면 다음 명령어로 토큰을 설정하세요:")
+        print("   export HF_TOKEN=your_huggingface_token")
+        return
     
-    results = transcribe_with_speakers(audio_file, auth_token=auth_token)
+    results = transcribe_with_speakers(audio_file, auth_token=HF_TOKEN)
     if results:
         print("\n=== 최종 결과 ===")
         for result in results:

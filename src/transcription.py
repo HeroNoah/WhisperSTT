@@ -1,6 +1,6 @@
 import whisper
 import os
-from audio_utils import load_audio, save_audio_segment, cleanup_temp_files
+from .audio_utils import load_audio, save_audio_segment, cleanup_temp_files
 
 def transcribe_audio(file_path, language="korean", model="base"):
     """오디오 파일을 텍스트로 변환"""
@@ -46,7 +46,7 @@ def transcribe_audio_segment(audio, sr, start_time, end_time, whisper_model, lan
 def transcribe_with_speakers(file_path, language="korean", model="base", auth_token=None):
     """pyannote.audio 화자분석 + Whisper 음성인식"""
     try:
-        from speaker_analysis import analyze_speakers
+        from .speaker_analysis import analyze_speakers
         
         # 화자분석 (pyannote.audio 사용)
         segments = analyze_speakers(file_path, auth_token)

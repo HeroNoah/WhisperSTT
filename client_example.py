@@ -43,14 +43,13 @@ def transcribe_audio(file_path, language="korean", model="base"):
         print(f"❌ 오류 발생: {e}")
         return None
 
-def analyze_speakers(file_path, auth_token=None):
+def analyze_speakers(file_path):
     """화자분석"""
     try:
         with open(file_path, "rb") as f:
             files = {"file": f}
-            data = {"auth_token": auth_token} if auth_token else {}
             
-            response = requests.post(f"{API_BASE_URL}/analyze-speakers", files=files, data=data)
+            response = requests.post(f"{API_BASE_URL}/analyze-speakers", files=files)
             
         if response.status_code == 200:
             result = response.json()
@@ -67,15 +66,14 @@ def analyze_speakers(file_path, auth_token=None):
         print(f"❌ 오류 발생: {e}")
         return None
 
-def process_audio(file_path, language="korean", model="base", auth_token=None):
+def process_audio(file_path, language="korean", model="base"):
     """통합 처리 (화자분석 + 음성인식)"""
     try:
         with open(file_path, "rb") as f:
             files = {"file": f}
             data = {
                 "language": language,
-                "model": model,
-                "auth_token": auth_token
+                "model": model
             }
             
             response = requests.post(f"{API_BASE_URL}/process", files=files, data=data)
@@ -114,7 +112,6 @@ def main():
     
     # 테스트할 오디오 파일
     audio_file = "./record/2024.mp3"
-    auth_token = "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"
     
     print(f"\n📁 테스트 파일: {audio_file}")
     
@@ -126,12 +123,12 @@ def main():
     # 2. 화자분석 테스트
     print("\n2️⃣ 화자분석 테스트")
     print("-" * 30)
-    analyze_speakers(audio_file, auth_token)
+    analyze_speakers(audio_file)
     
     # 3. 통합 처리 테스트
     print("\n3️⃣ 통합 처리 테스트")
     print("-" * 30)
-    process_audio(audio_file, auth_token=auth_token)
+    process_audio(audio_file)
 
 if __name__ == "__main__":
     main()
