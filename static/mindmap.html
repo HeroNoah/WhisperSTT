@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>마인드맵 분석 - WhisperSTT</title>
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+
+		body {
+			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.header {
+			background: rgba(255, 255, 255, 0.1);
+			backdrop-filter: blur(10px);
+			padding: 20px;
+			text-align: center;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+		}
+
+		.header h1 {
+			color: white;
+			font-size: 2.5em;
+			margin-bottom: 10px;
+			text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+		}
+
+		.header p {
+			color: rgba(255, 255, 255, 0.8);
+			font-size: 1.1em;
+		}
+
+		.back-btn {
+			position: absolute;
+			top: 20px;
+			left: 20px;
+			background: rgba(255, 255, 255, 0.2);
+			color: white;
+			border: none;
+			padding: 10px 20px;
+			border-radius: 25px;
+			cursor: pointer;
+			font-weight: 600;
+			transition: all 0.3s ease;
+			backdrop-filter: blur(10px);
+		}
+
+		.back-btn:hover {
+			background: rgba(255, 255, 255, 0.3);
+			transform: translateY(-2px);
+		}
+
+		.container {
+			flex: 1;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			padding: 40px 20px;
+		}
+
+		.mindmap-container {
+			background: white;
+			border-radius: 20px;
+			padding: 40px;
+			box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+			max-width: 1600px;
+			width: 100%;
+			min-height: 500px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.mindmap-title {
+			font-size: 2em;
+			color: #374151;
+			margin-bottom: 30px;
+			text-align: center;
+		}
+
+		.mindmap {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			width: 100%;
+			position: relative;
+			min-height: 600px;
+			padding: 30px;
+		}
+
+		.center-node {
+			background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+			color: white;
+			padding: 30px 40px;
+			border-radius: 70px;
+			font-weight: bold;
+			font-size: 2em;
+			margin-bottom: 80px;
+			box-shadow: 0 15px 40px rgba(59, 130, 246, 0.4);
+			position: relative;
+			z-index: 10;
+			transition: all 0.3s ease;
+			text-align: center;
+			min-width: 150px;
+		}
+
+		.center-node:hover {
+			transform: scale(1.15);
+			box-shadow: 0 20px 50px rgba(59, 130, 246, 0.6);
+		}
+
+		.branches-container {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: center;
+			align-items: center;
+			gap: 40px;
+			width: 100%;
+			max-width: 1000px;
+			position: relative;
+		}
+
+		.branch-category {
+			background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+			border-radius: 15px;
+			padding: 20px;
+			box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+			transition: all 0.3s ease;
+			position: relative;
+			min-width: 180px;
+			max-width: 220px;
+			flex: 0 0 auto;
+		}
+
+		.branch-category:hover {
+			transform: translateY(-5px);
+			box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+		}
+
+		.branch-category::before {
+			content: '';
+			position: absolute;
+			top: -20px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 4px;
+			height: 20px;
+			background: linear-gradient(to bottom, #3b82f6, #1d4ed8);
+			border-radius: 2px;
+		}
+
+		.branch-category::after {
+			content: '';
+			position: absolute;
+			top: -10px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 0;
+			height: 0;
+			border-left: 10px solid transparent;
+			border-right: 10px solid transparent;
+			border-bottom: 15px solid #3b82f6;
+		}
+
+		.category-title {
+			background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+			color: white;
+			padding: 15px 25px;
+			border-radius: 25px;
+			font-weight: bold;
+			font-size: 1.3em;
+			text-align: center;
+			margin-bottom: 20px;
+			box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+			position: relative;
+		}
+
+		.category-title .frequency-badge {
+			position: absolute;
+			top: -8px;
+			right: -8px;
+			background: #10b981;
+			color: white;
+			border-radius: 50%;
+			width: 28px;
+			height: 28px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 0.8em;
+			font-weight: bold;
+		}
+
+		.sub-branches {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+
+		.sub-branch {
+			background: linear-gradient(135deg, #ffffff, #f1f5f9);
+			color: #374151;
+			padding: 12px 20px;
+			border-radius: 20px;
+			border: 2px solid #e2e8f0;
+			font-weight: 600;
+			font-size: 1em;
+			transition: all 0.3s ease;
+			cursor: pointer;
+			position: relative;
+			text-align: center;
+		}
+
+		.sub-branch:hover {
+			background: linear-gradient(135deg, #e5e7eb, #d1d5db);
+			transform: translateY(-3px) scale(1.02);
+			box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+			border-color: #3b82f6;
+		}
+
+		.sub-branch::before {
+			content: '';
+			position: absolute;
+			top: -8px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 2px;
+			height: 8px;
+			background: #3b82f6;
+			opacity: 0.6;
+		}
+
+		/* 키워드 빈도 표시 */
+		.keyword-frequency {
+			position: absolute;
+			top: -8px;
+			right: -8px;
+			background: #ef4444;
+			color: white;
+			border-radius: 50%;
+			width: 24px;
+			height: 24px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 0.8em;
+			font-weight: bold;
+		}
+
+		.center-node .keyword-frequency {
+			background: #10b981;
+		}
+
+		.loading {
+			display: none;
+			text-align: center;
+			color: #6b7280;
+			font-size: 1.2em;
+		}
+
+		.spinner {
+			border: 4px solid #f3f4f6;
+			border-top: 4px solid #3b82f6;
+			border-radius: 50%;
+			width: 40px;
+			height: 40px;
+			animation: spin 1s linear infinite;
+			margin: 0 auto 20px;
+		}
+
+		@keyframes spin {
+			0% {
+				transform: rotate(0deg);
+			}
+
+			100% {
+				transform: rotate(360deg);
+			}
+		}
+
+		.error {
+			background: #fef2f2;
+			color: #dc2626;
+			padding: 20px;
+			border-radius: 10px;
+			border: 1px solid #fecaca;
+			text-align: center;
+			margin: 20px 0;
+		}
+
+		.text-preview {
+			background: #f8fafc;
+			padding: 20px;
+			border-radius: 10px;
+			border: 1px solid #e2e8f0;
+			margin-bottom: 30px;
+			max-height: 200px;
+			overflow-y: auto;
+		}
+
+		.text-preview h3 {
+			color: #374151;
+			margin-bottom: 10px;
+		}
+
+		.text-preview p {
+			color: #6b7280;
+			line-height: 1.6;
+		}
+
+		@media (max-width: 768px) {
+			.header h1 {
+				font-size: 2em;
+			}
+
+			.mindmap-container {
+				padding: 20px;
+				margin: 20px;
+			}
+
+			.center-node {
+				font-size: 1.2em;
+				padding: 15px 25px;
+			}
+
+			.branch-node {
+				font-size: 1em;
+				padding: 12px 20px;
+			}
+		}
+	</style>
+</head>
+
+<body>
+	<div class="header">
+		<button class="back-btn" onclick="goBack()">← 돌아가기</button>
+		<h1>🧠 마인드맵 분석</h1>
+		<p>음성인식 결과의 핵심 키워드를 시각화합니다</p>
+	</div>
+
+	<div class="container">
+		<div class="mindmap-container">
+			<div class="loading" id="loading">
+				<div class="spinner"></div>
+				<div>마인드맵을 생성하고 있습니다...</div>
+			</div>
+
+			<div id="content" style="display: none;">
+				<div class="text-preview" id="textPreview"></div>
+				<h2 class="mindmap-title">키워드 마인드맵</h2>
+				<div class="mindmap" id="mindmap"></div>
+			</div>
+
+			<div id="error" class="error" style="display: none;"></div>
+		</div>
+	</div>
+
+	<script>
+		// URL에서 텍스트 파라미터 가져오기
+		function getTextFromURL() {
+			const urlParams = new URLSearchParams(window.location.search);
+			return urlParams.get('text');
+		}
+
+		// 페이지 로드 시 마인드맵 생성
+		window.onload = function () {
+			const text = getTextFromURL();
+
+			if (!text) {
+				showError('텍스트 데이터가 없습니다. 메인 페이지에서 음성인식을 먼저 실행해주세요.');
+				return;
+			}
+
+			// 텍스트 미리보기 표시
+			showTextPreview(text);
+
+			// 마인드맵 생성
+			generateMindmap(text);
+		};
+
+		function showTextPreview(text) {
+			const preview = document.getElementById('textPreview');
+			preview.innerHTML = `
+                <h3>📝 분석 대상 텍스트</h3>
+                <p>${text}</p>
+            `;
+		}
+
+		function generateMindmap(text) {
+			const loading = document.getElementById('loading');
+			const content = document.getElementById('content');
+			const error = document.getElementById('error');
+
+			loading.style.display = 'block';
+			content.style.display = 'none';
+			error.style.display = 'none';
+
+			fetch('/generate-mindmap', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify({ text: text })
+			})
+				.then(response => response.json())
+				.then(data => {
+					loading.style.display = 'none';
+
+					if (data.success) {
+						displayMindmap(data.mindmap);
+						content.style.display = 'block';
+					} else {
+						showError('마인드맵 생성에 실패했습니다: ' + (data.error || '알 수 없는 오류'));
+					}
+				})
+				.catch(error => {
+					loading.style.display = 'none';
+					console.error('Error:', error);
+					showError('마인드맵 생성 중 오류가 발생했습니다.');
+				});
+		}
+
+		function displayMindmap(mindmapData) {
+			const container = document.getElementById('mindmap');
+
+			// 중심 노드 생성
+			const centerFreq = mindmapData.center_frequency || 1;
+			const centerNode = `
+                <div class="center-node">
+                    ${mindmapData.center}
+                    <div class="keyword-frequency">${centerFreq}</div>
+                </div>
+            `;
+
+			// 분기 카테고리들 생성
+			let branchesHtml = '';
+			if (mindmapData.branches && Array.isArray(mindmapData.branches)) {
+				branchesHtml = `
+                    <div class="branches-container">
+                        ${mindmapData.branches.map(branch => {
+					const subBranchesHtml = branch.sub_branches ?
+						branch.sub_branches.map(subBranch =>
+							`<div class="sub-branch">${subBranch}</div>`
+						).join('') : '';
+
+					return `
+                                <div class="branch-category">
+                                    <div class="category-title">
+                                        ${branch.name}
+                                        <div class="frequency-badge">${branch.frequency || 1}</div>
+                                    </div>
+                                    <div class="sub-branches">
+                                        ${subBranchesHtml}
+                                    </div>
+                                </div>
+                            `;
+				}).join('')}
+                    </div>
+                `;
+			} else {
+				// 기존 단순 형태 지원 (하위 호환성)
+				const branchFreqs = mindmapData.branch_frequencies || mindmapData.branches.map(() => 1);
+				branchesHtml = `
+                    <div class="branches-container">
+                        ${mindmapData.branches.map((branch, index) =>
+					`<div class="branch-category">
+                                <div class="category-title">
+                                    ${branch}
+                                    <div class="frequency-badge">${branchFreqs[index] || 1}</div>
+                                </div>
+                            </div>`
+				).join('')}
+                    </div>
+                `;
+			}
+
+			container.innerHTML = centerNode + branchesHtml;
+		}
+
+		function showError(message) {
+			const error = document.getElementById('error');
+			error.textContent = message;
+			error.style.display = 'block';
+		}
+
+		function goBack() {
+			window.close();
+			// 새 창이 아닌 경우 메인 페이지로 이동
+			if (window.opener) {
+				window.opener.focus();
+			} else {
+				window.location.href = '/';
+			}
+		}
+
+		// 키보드 단축키
+		document.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape') {
+				goBack();
+			}
+		});
+	</script>
+</body>
+
+</html>

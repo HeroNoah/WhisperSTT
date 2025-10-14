@@ -115,8 +115,14 @@
 			border-color: #1e40af;
 		}
 
+		.button-group {
+			display: flex;
+			gap: 10px;
+			margin-bottom: 20px;
+		}
+
 		.btn {
-			width: 100%;
+			flex: 1;
 			padding: 15px;
 			background: #1e40af;
 			color: white;
@@ -125,11 +131,26 @@
 			font-size: 1.1em;
 			font-weight: 600;
 			cursor: pointer;
-			transition: background 0.3s ease;
+			transition: all 0.3s ease;
 		}
 
-		.btn:hover {
+		.btn-primary {
+			background: #1e40af;
+		}
+
+		.btn-primary:hover {
 			background: #1d4ed8;
+		}
+
+		.btn-secondary {
+			background: linear-gradient(135deg, #dc2626, #ef4444);
+			box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+		}
+
+		.btn-secondary:hover {
+			background: linear-gradient(135deg, #b91c1c, #dc2626);
+			box-shadow: 0 6px 20px rgba(220, 38, 38, 0.4);
+			transform: translateY(-2px);
 		}
 
 		.btn:disabled {
@@ -215,6 +236,52 @@
 			font-family: monospace;
 		}
 
+		.basic-result {
+			background: #f8fafc;
+			padding: 20px;
+			border-radius: 8px;
+			border: 1px solid #e2e8f0;
+			margin-top: 15px;
+		}
+
+		.text-content {
+			background: white;
+			padding: 15px;
+			border-radius: 6px;
+			border: 1px solid #d1d5db;
+			font-size: 1.1em;
+			line-height: 1.6;
+			margin-top: 10px;
+			white-space: pre-wrap;
+		}
+
+		.results-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 20px;
+		}
+
+		.btn-mindmap-small {
+			background: linear-gradient(135deg, #10b981, #059669);
+			color: white;
+			border: none;
+			padding: 8px 16px;
+			border-radius: 20px;
+			font-size: 0.9em;
+			font-weight: 600;
+			cursor: pointer;
+			transition: all 0.3s ease;
+			box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+		}
+
+		.btn-mindmap-small:hover {
+			background: linear-gradient(135deg, #059669, #047857);
+			transform: translateY(-1px);
+			box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+		}
+
+
 		.error {
 			background: #fef2f2;
 			color: #dc2626;
@@ -246,8 +313,8 @@
 			<div class="upload-area" id="uploadArea">
 				<div class="upload-icon">📁</div>
 				<div class="upload-text">오디오 파일을 드래그하거나 클릭하여 업로드</div>
-				<div class="upload-hint">MP3, WAV, M4A 등 지원</div>
-				<input type="file" id="fileInput" accept="audio/*">
+				<div class="upload-hint">MP3, WAV, M4A, 3GP, AAC, OGG, FLAC 등 지원</div>
+				<input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.3gp,.aac,.ogg,.flac,.wma">
 			</div>
 
 			<div class="form-group">
@@ -270,7 +337,10 @@
 				</select>
 			</div>
 
-			<button class="btn" id="submitBtn" onclick="submitForm()">음성인식 시작</button>
+			<div class="button-group">
+				<button class="btn btn-primary" id="basicSubmitBtn" onclick="submitBasicForm()">기본 음성인식</button>
+				<button class="btn btn-secondary" id="submitBtn" onclick="submitForm()">화자별 음성인식</button>
+			</div>
 
 			<div class="loading" id="loading">
 				<div class="spinner"></div>
@@ -352,6 +422,7 @@
 			formData.append('model', document.getElementById('model').value);
 
 			submitBtn.disabled = true;
+			basicSubmitBtn.disabled = true;
 			loading.style.display = 'block';
 			results.style.display = 'none';
 
@@ -372,6 +443,45 @@
 				showError('서버 연결 오류: ' + error.message);
 			} finally {
 				submitBtn.disabled = false;
+				basicSubmitBtn.disabled = false;
+				loading.style.display = 'none';
+			}
+		}
+
+		async function submitBasicForm() {
+			if (!selectedFile) {
+				alert('파일을 선택해주세요.');
+				return;
+			}
+
+			const formData = new FormData();
+			formData.append('file', selectedFile);
+			formData.append('language', document.getElementById('language').value);
+			formData.append('model', document.getElementById('model').value);
+
+			submitBtn.disabled = true;
+			basicSubmitBtn.disabled = true;
+			loading.style.display = 'block';
+			results.style.display = 'none';
+
+			try {
+				const response = await fetch('/transcribe', {
+					method: 'POST',
+					body: formData
+				});
+
+				const data = await response.json();
+
+				if (data.success) {
+					displayBasicResults(data);
+				} else {
+					showError('음성인식에 실패했습니다: ' + (data.detail || '알 수 없는 오류'));
+				}
+			} catch (error) {
+				showError('서버 연결 오류: ' + error.message);
+			} finally {
+				submitBtn.disabled = false;
+				basicSubmitBtn.disabled = false;
 				loading.style.display = 'none';
 			}
 		}
@@ -403,6 +513,41 @@
                 `;
 				results.insertBefore(statsDiv, results.firstChild);
 			}
+		}
+
+		function displayBasicResults(data) {
+			// 기본 음성인식 결과 표시 (단순화된 레이아웃)
+			const resultDiv = document.createElement('div');
+			resultDiv.className = 'success';
+			resultDiv.innerHTML = `
+				<div class="results-header">
+					<h3>📝 인식 결과</h3>
+					<button class="btn-mindmap-small" onclick="generateMindmap()">🧠 마인드맵</button>
+				</div>
+				
+				<div class="basic-result">
+					<p><strong>인식된 텍스트:</strong></p>
+					<div class="text-content">${data.text}</div>
+				</div>
+			`;
+
+			results.innerHTML = '';
+			results.appendChild(resultDiv);
+			results.style.display = 'block';
+		}
+
+		function generateMindmap() {
+			const textContent = document.querySelector('.text-content');
+			if (!textContent || !textContent.textContent.trim()) {
+				alert('먼저 음성인식을 실행해주세요.');
+				return;
+			}
+
+			const text = textContent.textContent;
+
+			// 마인드맵 전용 페이지로 이동
+			const mindmapUrl = `/static/mindmap.html?text=${encodeURIComponent(text)}`;
+			window.open(mindmapUrl, 'mindmap', 'width=1800,height=700,scrollbars=yes,resizable=yes');
 		}
 
 		function showError(message) {
