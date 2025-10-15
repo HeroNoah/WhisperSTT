@@ -331,15 +331,15 @@
 				<label for="model">모델 크기</label>
 				<select id="model">
 					<option value="base">Base (빠름)</option>
-					<option value="small">Small (균형)</option>
+					<option value="small" selected>Small (균형)</option>
 					<option value="medium">Medium (정확)</option>
-					<option value="large">Large (최고 정확도)</option>
+					<!-- <option value="large">Large (최고 정확도)</option> -->
 				</select>
 			</div>
 
 			<div class="button-group">
-				<button class="btn btn-primary" id="basicSubmitBtn" onclick="submitBasicForm()">기본 음성인식</button>
-				<button class="btn btn-secondary" id="submitBtn" onclick="submitForm()">화자별 음성인식</button>
+				<button class="btn btn-primary" id="basicSubmitBtn" onclick="submitBasicForm()">음성인식 👉 텍스트 변환</button>
+				<!-- <button class="btn btn-secondary" id="submitBtn" onclick="submitForm()">화자별 음성인식(느림)</button> -->
 			</div>
 
 			<div class="loading" id="loading">
@@ -367,7 +367,7 @@
 	<script>
 		const uploadArea = document.getElementById('uploadArea');
 		const fileInput = document.getElementById('fileInput');
-		const submitBtn = document.getElementById('submitBtn');
+		const submitBtn = document.getElementById('submitBtn'); // 화자별 음성인식 버튼 (주석처리됨)
 		const loading = document.getElementById('loading');
 		const results = document.getElementById('results');
 		const resultBody = document.getElementById('resultBody');
@@ -421,7 +421,7 @@
 			formData.append('language', document.getElementById('language').value);
 			formData.append('model', document.getElementById('model').value);
 
-			submitBtn.disabled = true;
+			if (submitBtn) submitBtn.disabled = true;
 			basicSubmitBtn.disabled = true;
 			loading.style.display = 'block';
 			results.style.display = 'none';
@@ -442,7 +442,7 @@
 			} catch (error) {
 				showError('서버 연결 오류: ' + error.message);
 			} finally {
-				submitBtn.disabled = false;
+				if (submitBtn) submitBtn.disabled = false;
 				basicSubmitBtn.disabled = false;
 				loading.style.display = 'none';
 			}
@@ -459,7 +459,7 @@
 			formData.append('language', document.getElementById('language').value);
 			formData.append('model', document.getElementById('model').value);
 
-			submitBtn.disabled = true;
+			if (submitBtn) submitBtn.disabled = true;
 			basicSubmitBtn.disabled = true;
 			loading.style.display = 'block';
 			results.style.display = 'none';
@@ -480,7 +480,7 @@
 			} catch (error) {
 				showError('서버 연결 오류: ' + error.message);
 			} finally {
-				submitBtn.disabled = false;
+				if (submitBtn) submitBtn.disabled = false;
 				basicSubmitBtn.disabled = false;
 				loading.style.display = 'none';
 			}
@@ -522,7 +522,7 @@
 			resultDiv.innerHTML = `
 				<div class="results-header">
 					<h3>📝 인식 결과</h3>
-					<button class="btn-mindmap-small" onclick="generateMindmap()">🧠 마인드맵</button>
+					<!-- <button class="btn-mindmap-small" onclick="generateMindmap()">🧠 마인드맵</button> -->
 				</div>
 				
 				<div class="basic-result">
