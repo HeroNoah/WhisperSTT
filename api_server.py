@@ -4,13 +4,16 @@ WhisperSTT FastAPI 서버
 """
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import os
 import tempfile
 import shutil
+import uuid
+import threading
+import time
 from typing import Optional, List, Dict, Any
 import uvicorn
 from dotenv import dotenv_values
@@ -72,17 +75,71 @@ def is_allowed_file(filename):
         return False
     return any(filename.lower().endswith(ext) for ext in ALLOWED_EXTENSIONS)
 
+# 세션별 임시 디렉토리 관리
+SESSION_TEMP_DIRS = {}
+SESSION_LOCK = threading.Lock()
+
+def create_session_temp_dir():
+    """세션별 임시 디렉토리 생성"""
+    session_id = str(uuid.uuid4())
+    temp_dir = os.path.join(UPLOAD_DIR, f"session_{session_id}")
+    os.makedirs(temp_dir, exist_ok=True)
+    
+    with SESSION_LOCK:
+        SESSION_TEMP_DIRS[session_id] = {
+            'path': temp_dir,
+            'created_at': time.time()
+        }
+    
+    return session_id, temp_dir
+
+def cleanup_session_temp_dir(session_id):
+    """세션별 임시 디렉토리 정리"""
+    try:
+        with SESSION_LOCK:
+            if session_id in SESSION_TEMP_DIRS:
+                temp_dir = SESSION_TEMP_DIRS[session_id]['path']
+                if os.path.exists(temp_dir):
+                    shutil.rmtree(temp_dir)
+                del SESSION_TEMP_DIRS[session_id]
+                print(f"세션 {session_id} 임시 디렉토리 정리 완료")
+    except Exception as e:
+        print(f"세션 {session_id} 정리 중 오류: {e}")
+
+def cleanup_old_sessions():
+    """오래된 세션들 정리 (30분 이상)"""
+    try:
+        current_time = time.time()
+        expired_sessions = []
+        
+        with SESSION_LOCK:
+            for session_id, session_info in SESSION_TEMP_DIRS.items():
+                if current_time - session_info['created_at'] > 1800:  # 30분
+                    expired_sessions.append(session_id)
+        
+        for session_id in expired_sessions:
+            cleanup_session_temp_dir(session_id)
+            
+        if expired_sessions:
+            print(f"{len(expired_sessions)}개의 만료된 세션 정리 완료")
+            
+    except Exception as e:
+        print(f"오래된 세션 정리 중 오류: {e}")
+
 def cleanup_temp_files():
-    """임시 파일들을 정리합니다"""
+    """기존 임시 파일들을 정리합니다 (호환성 유지)"""
     try:
         import glob
-        temp_files = glob.glob(os.path.join(UPLOAD_DIR, "*"))
+        temp_files = glob.glob("temp_segment_*.wav")
         deleted_count = 0
         
         for file_path in temp_files:
             if os.path.exists(file_path):
                 os.remove(file_path)
                 deleted_count += 1
+        
+        # 오래된 세션들도 정리
+        cleanup_old_sessions()
         
         return deleted_count
     except Exception as e:
@@ -206,6 +263,11 @@ def create_simple_mindmap(text):
 # api 상태확인 엔드포인트 / json 형식으로 반환
 @app.get("/")
 async def root():
+    """웹 UI로 리다이렉트"""
+    return RedirectResponse(url="/static/index.html")
+
+@app.get("/api/status")
+async def api_status():
     """API 상태 확인"""
     return {
         "message": "WhisperSTT API 서버가 실행 중입니다",
@@ -234,6 +296,7 @@ async def transcribe_endpoint(
     model: str = Form("base")
 	):
     """기본 음성인식 API"""
+    session_id = None
     try:
         # 파일 형식 검증
         if not is_allowed_file(file.filename):
@@ -242,19 +305,20 @@ async def transcribe_endpoint(
                 detail=f"지원하지 않는 파일 형식입니다. 허용된 형식: {', '.join(ALLOWED_EXTENSIONS)}"
             )
         
-        # 파일 저장
-        file_path = os.path.join(UPLOAD_DIR, file.filename)
+        # 세션별 임시 디렉토리 생성
+        session_id, temp_dir = create_session_temp_dir()
+        print(f"세션 {session_id} 시작 (기본): {file.filename}")
+        
+        # 파일 저장 (세션별 디렉토리에)
+        file_path = os.path.join(temp_dir, file.filename)
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
         # 음성인식 수행
         result = transcribe_audio(file_path, language=language, model=model)
         
-        # 임시 파일 삭제
-        os.remove(file_path)
-        
-        # 자동 cleanup 실행
-        cleanup_temp_files()
+        # 자동 cleanup 실행 (오래된 세션들만)
+        cleanup_old_sessions()
         
         if result:
             return {
@@ -267,10 +331,13 @@ async def transcribe_endpoint(
             raise HTTPException(status_code=500, detail="음성인식에 실패했습니다")
             
     except Exception as e:
-        # 파일이 있다면 삭제
-        if 'file_path' in locals() and os.path.exists(file_path):
-            os.remove(file_path)
+        print(f"세션 {session_id} 오류 (기본): {str(e)}")
         raise HTTPException(status_code=500, detail=f"오류 발생: {str(e)}")
+        
+    finally:
+        # 세션 임시 디렉토리 정리
+        if session_id:
+            cleanup_session_temp_dir(session_id)
 
 @app.post("/transcribe-with-speakers")
 async def transcribe_with_speakers_endpoint(
@@ -279,6 +346,7 @@ async def transcribe_with_speakers_endpoint(
     model: str = Form("base")
 	):
     """화자별 음성인식 API"""
+    session_id = None
     try:
         # 파일 형식 검증
         if not is_allowed_file(file.filename):
@@ -287,8 +355,12 @@ async def transcribe_with_speakers_endpoint(
                 detail=f"지원하지 않는 파일 형식입니다. 허용된 형식: {', '.join(ALLOWED_EXTENSIONS)}"
             )
         
-        # 파일 저장
-        file_path = os.path.join(UPLOAD_DIR, file.filename)
+        # 세션별 임시 디렉토리 생성
+        session_id, temp_dir = create_session_temp_dir()
+        print(f"세션 {session_id} 시작: {file.filename}")
+        
+        # 파일 저장 (세션별 디렉토리에)
+        file_path = os.path.join(temp_dir, file.filename)
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
@@ -300,11 +372,8 @@ async def transcribe_with_speakers_endpoint(
             auth_token=HF_TOKEN
         )
         
-        # 임시 파일 삭제
-        os.remove(file_path)
-        
-        # 자동 cleanup 실행
-        cleanup_temp_files()
+        # 자동 cleanup 실행 (오래된 세션들만)
+        cleanup_old_sessions()
         
         if results:
             # 화자 통계 정보 추가
@@ -322,10 +391,13 @@ async def transcribe_with_speakers_endpoint(
             raise HTTPException(status_code=500, detail="화자별 음성인식에 실패했습니다")
             
     except Exception as e:
-        # 파일이 있다면 삭제
-        if 'file_path' in locals() and os.path.exists(file_path):
-            os.remove(file_path)
+        print(f"세션 {session_id} 오류: {str(e)}")
         raise HTTPException(status_code=500, detail=f"오류 발생: {str(e)}")
+        
+    finally:
+        # 세션 임시 디렉토리 정리
+        if session_id:
+            cleanup_session_temp_dir(session_id)
 
 @app.delete("/cleanup")
 async def cleanup_uploads():

@@ -2,9 +2,9 @@ module.exports = {
 	apps: [
 		{
 			name: "whisperstt-api",
-			script: ".venv/bin/python",
+			script: "venv/bin/python",
 			args: "api_server.py",
-			cwd: "/Users/noahhero/GitHub/WhisperSTT",
+			cwd: "/home/eden/GitHub/WhisperSTT",
 			instances: 1,
 			exec_mode: "fork",
 			env: {
