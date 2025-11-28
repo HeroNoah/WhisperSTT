@@ -3,10 +3,11 @@ WhisperSTT FastAPI 서버
 음성인식 및 화자분석을 위한 REST API
 """
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form
-from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Request
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 import os
 import tempfile
@@ -65,6 +66,9 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # 정적 파일 서빙 설정
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# 템플릿 설정
+templates = Jinja2Templates(directory="static")
 
 # 허용된 오디오 파일 확장자
 ALLOWED_EXTENSIONS = {'.wav', '.mp3', '.m4a', '.3gp', '.aac', '.ogg', '.flac', '.wma'}
@@ -261,10 +265,10 @@ def create_simple_mindmap(text):
         }
 
 # api 상태확인 엔드포인트 / json 형식으로 반환
-@app.get("/")
-async def root():
-    """웹 UI로 리다이렉트"""
-    return RedirectResponse(url="/static/index.html")
+@app.get("/", response_class=HTMLResponse)
+async def root(request: Request):
+    """웹 인터페이스 홈페이지"""
+    return templates.TemplateResponse("index.html", {"request": request})
 
 @app.get("/api/status")
 async def api_status():
