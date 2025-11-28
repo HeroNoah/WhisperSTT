@@ -567,6 +567,61 @@ pm2 logs whisperstt --err
 pm2 logs whisperstt --out
 ```
 
+## 📜 설치 히스토리 (Installation History)
+
+지금까지 진행된 프로젝트 설치 및 설정 순서입니다.
+
+### 1. 시스템 필수 패키지 설치 (FFmpeg)
+음성 파일 처리 및 변환을 위해 FFmpeg가 필수적입니다.
+
+```bash
+# Mac (Homebrew 사용 시)
+brew install ffmpeg
+
+# 설치 확인
+ffmpeg -version
+```
+
+### 2. Python 가상환경(venv) 구성
+프로젝트의 독립적인 실행 환경을 위해 가상환경을 생성하고 활성화했습니다.
+
+```bash
+# 1. 가상환경(.venv) 생성
+python -m venv .venv
+
+# 2. 가상환경 활성화
+source .venv/bin/activate
+```
+
+### 3. 라이브러리 및 드라이버 설치 (NVIDIA 포함)
+음성 인식(Whisper) 및 화자 분리(Pyannote)를 위한 Python 패키지들을 설치했습니다. `requirements.txt`에는 NVIDIA GPU 가속을 위한 CUDA 관련 라이브러리가 포함되어 있습니다.
+
+```bash
+# pip 패키지 관리자 최신화
+pip install --upgrade pip
+
+# 전체 의존성 설치 (NVIDIA CUDA, PyTorch, Whisper 등)
+pip install -r requirements.txt
+```
+
+*주요 설치 패키지:*
+- `openai-whisper`: 음성 인식 모델
+- `pyannote.audio`: 화자 분리(Diarization)
+- `torch`, `torchaudio`: 딥러닝 프레임워크
+- `nvidia-*`: GPU 가속을 위한 NVIDIA 라이브러리 모음
+- `fastapi`, `uvicorn`: API 서버 구동
+
+### 4. 환경 설정 및 검증
+설치 후 다음 스크립트들을 통해 정상 작동을 확인했습니다.
+
+```bash
+# FFmpeg 연동 확인
+python test_ffmpeg_check.py
+
+# 서버 실행 테스트
+python api_server.py
+```
+
 ## 📄 라이선스
 
 MIT License
